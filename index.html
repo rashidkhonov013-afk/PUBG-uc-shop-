@@ -1,0 +1,101 @@
+// Render product cards
+    products.forEach(p=>{
+      const div = document.createElement("div");
+      div.className = "card";
+      div.innerHTML = <div>🎁 <b>${p[0]}</b><br><span style="color:#facc15">${formatNumber(p[1])} so‘m</span></div>
+                       <button type="button">Sotib olish</button>;
+      div.querySelector("button").addEventListener("click", ()=> buy(p[0], p[1]));
+      shop.appendChild(div);
+    });
+
+    function formatNumber(n){
+      return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    }
+
+    function buy(uc, price){
+      shop.classList.add("hidden");
+      payment.classList.remove("hidden");
+      ucSpan.innerText = uc;
+      priceSpan.innerText = formatNumber(price);
+      statusBox.classList.add("hidden");
+      errorBox.style.display = "none";
+      // attach selected product data to button for submission
+      sendBtn.dataset.uc = uc;
+      sendBtn.dataset.price = price;
+    }
+
+    function back(){
+      payment.classList.add("hidden");
+      shop.classList.remove("hidden");
+      statusBox.classList.add("hidden");
+      errorBox.style.display = "none";
+    }
+
+    async function submitOrder(){
+      errorBox.style.display = "none";
+      statusBox.classList.add("hidden");
+
+      const pubgid = document.getElementById("pubgid").value.trim();
+      const tguser = document.getElementById("tguser").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const file = document.getElementById("file").files[0];
+      const uc = sendBtn.dataset.uc;
+      const price = sendBtn.dataset.price;
+
+      // basic validation
+      if(!uc || !price){ showError("Mahsulot tanlanmagan."); return; }
+      if(!pubgid || !/^\d{5,15}$/.test(pubgid)){ showError("Iltimos to'g'ri PUBG ID kiriting (raqam)."); return; }
+      if(tguser && !/^@?[\w\d_]{3,}$/.test(tguser)){ showError("Telegram username noto'g'ri formatda."); return; }
+      // phone optional, but basic check
+      if(phone && !/^\+?\d{9,15}$/.test(phone)){ showError("Telefon raqam noto'g'ri formatda."); return; }
+
+      // build FormData
+      const fd = new FormData();
+      fd.append("pubgid", pubgid);
+      fd.append("tguser", tguser);
+      fd.append("phone", phone);
+      fd.append("uc", uc);
+      fd.append("price", price);
+      if(file) fd.append("file", file);
+
+      // UI: disable button
+      sendBtn.disabled = true;
+      sendBtn.textContent = "Yuborilmoqda...";
+
+      try {
+        const resp = await fetch("/api/orders", {
+          method: "POST",
+          body: fd
+        });
+        const data = await resp.json();
+        if(!resp.ok){
+          showError(data?.error || "Serverda xatolik yuz berdi.");
+        } else {
+          statusBox.classList.remove("hidden");
+          statusBox.innerText = ✅ Buyurtma qabul qilindi! Buyurtma ID: ${data.orderId}. Operator bilan bog'lanamiz.;
+          // reset fields
+          document.getElementById("pubgid").value="";
+          document.getElementById("tguser").value="";
+          document.getElementById("phone").value="";
+          document.getElementById("file").value="";
+        }
+      } catch (err){
+        showError("Tarmoq xatoligi. Iltimos keyinroq urinib ko'ring.");
+        console.error(err);
+      } finally {
+        sendBtn.disabled=false;
+        sendBtn.textContent="✅ Buyurtmani yuborish";
+      }
+    }
+
+    function showError(msg){
+      errorBox.style.display="block";
+      errorBox.textContent = msg;
+      errorBox.style.color = "#ffcfcf";
+    }
+
+    // get sendBtn reference
+    const sendBtn = document.getElementById("sendBtn");
+  </script>
+</body>
+</html>
